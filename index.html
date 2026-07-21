@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan Dashboard Eksekutif Live</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Plus Jakarta Sans & Playfair Display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- PapaParse for robust CSV processing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    
+    <!-- Chart.js for visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        navy: {
+                            950: '#060B19',
+                            900: '#0B1426',
+                            800: '#111E38',
+                            700: '#1A2B4C',
+                            600: '#253B64',
+                        },
+                        gold: {
+                            100: '#FFF9E6',
+                            300: '#FCE082',
+                            400: '#FAD02C',
+                            500: '#D4AF37', // Classic Metallic Gold
+                            600: '#B8860B',
+                            700: '#996515',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        serif: ['"Playfair Display"', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #060B19;
+            color: #E2E8F0;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        .gold-gradient-text {
+            background: linear-gradient(135deg, #FFF099 0%, #D4AF37 50%, #996515 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .gold-gradient-bg {
+            background: linear-gradient(135deg, #D4AF37 0%, #B8860B 100%);
+        }
+
+        .gold-border {
+            border-color: rgba(212, 175, 55, 0.3);
+        }
+
+        .gold-border-glow:focus {
+            outline: none;
+            border-color: #D4AF37;
+            box-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+        }
+
+        .glass-card {
+            background: rgba(17, 30, 56, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(212, 175, 55, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B1426;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #253B64;
+            border-radius: 4px;
+            border: 1px solid rgba(212, 175, 55, 0.2);
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #D4AF37;
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background-color: #ffffff !important;
+                color: #0F172A !important;
+            }
+            .glass-card {
+                background: #ffffff !important;
+                border: 1px solid #CBD5E1 !important;
+                box-shadow: none !important;
+                color: #0F172A !important;
+            }
+            .text-white, .text-slate-300, .text-slate-400 {
+                color: #0F172A !important;
+            }
+            .gold-gradient-text {
+                background: none !important;
+                -webkit-text-fill-color: #B8860B !important;
+                color: #B8860B !important;
+            }
+            .bg-navy-900, .bg-navy-800, .bg-navy-950 {
+                background-color: #ffffff !important;
+            }
+            table {
+                border-collapse: collapse !important;
+                width: 100% !important;
+            }
+            th {
+                background-color: #F8FAFC !important;
+                color: #0F172A !important;
+                border: 1px solid #CBD5E1 !important;
+            }
+            td {
+                border: 1px solid #E2E8F0 !important;
+                color: #0F172A !important;
+            }
+            .print-header {
+                display: block !important;
+                margin-bottom: 20px;
+                border-bottom: 2px solid #D4AF37;
+                padding-bottom: 10px;
+            }
+            .page-break {
+                page-break-before: always;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-12 antialiased selection:bg-gold-500 selection:text-navy-950">
+
+    <div id="toast" class="fixed top-5 right-5 z-50 transform translate-y-[-100px] opacity-0 transition-all duration-300 ease-out bg-navy-800 text-gold-300 border border-gold-500/40 px-5 py-3 rounded-xl shadow-2xl flex items-center space-x-3 pointer-events-none">
+        <i id="toast-icon" class="fas fa-info-circle text-gold-400"></i>
+        <span id="toast-msg" class="text-sm font-medium">Mesej Notifikasi</span>
+    </div>
+
+    <header class="sticky top-0 z-40 bg-navy-900/90 backdrop-blur-md border-b border-gold-500/20 px-4 lg:px-8 py-4 no-print">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            
+            <!-- Title & Live Status -->
+            <div class="flex items-center space-x-4">
+                <div class="w-11 h-11 rounded-xl gold-gradient-bg flex items-center justify-center text-navy-950 font-bold text-xl shadow-lg shadow-gold-500/20">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl lg:text-2xl font-bold font-serif gold-gradient-text tracking-wide">
+                        LAPORAN DASHBOARD EKSEKUTIF
+                    </h1>
+                    <div class="flex items-center space-x-2 text-xs text-slate-400 mt-0.5">
+                        <span class="inline-flex items-center text-emerald-400 font-medium">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse mr-1.5"></span>
+                            Google Sheets Live Data
+                        </span>
+                        <span>•</span>
+                        <span id="last-updated">Terakhir dikemas kini: Memuatkan...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Controls -->
+            <div class="flex items-center flex-wrap gap-2.5">
+                <!-- Auto-Sync Toggle -->
+                <button id="auto-sync-btn" onclick="toggleAutoSync()" class="px-3 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 text-slate-300 border border-gold-500/20 text-xs font-medium transition-all duration-200 flex items-center space-x-2">
+                    <i class="fas fa-sync-alt" id="sync-spinner"></i>
+                    <span id="sync-status-text">Auto-Sync (30s): OFF</span>
+                </button>
+
+                <!-- Refresh Manual -->
+                <button onclick="fetchSheetData(true)" class="px-3.5 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 text-gold-400 border border-gold-500/30 text-xs font-semibold transition-all duration-200 flex items-center space-x-2 hover:border-gold-400">
+                    <i class="fas fa-arrows-rotate"></i>
+                    <span>Muat Semula</span>
+                </button>
+
+                <!-- Print / Save PDF -->
+                <button onclick="triggerPrint()" class="px-4 py-2 rounded-lg gold-gradient-bg text-navy-950 font-bold text-xs hover:brightness-110 transition-all duration-200 shadow-md shadow-gold-500/10 flex items-center space-x-2">
+                    <i class="fas fa-file-pdf"></i>
+                    <span>Cetak / Simpan PDF</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 lg:px-8 pt-6 space-y-6">
+
+        <!-- Print-only Corporate Letterhead -->
+        <div class="hidden print-header">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-900 font-serif">LAPORAN PRESTASI & ANALITIK DATA</h1>
+                    <p class="text-xs text-slate-500">Dijana secara rasmi daripada Sistem Pengurusan Data Terbilang</p>
+                </div>
+                <div class="text-right text-xs text-slate-500">
+                    <p>Tarikh Cetakan: <span id="print-date"></span></p>
+                    <p>Sumber: Google Sheets Live Sync</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading State Overlay -->
+        <div id="loading-state" class="glass-card rounded-2xl p-12 text-center my-8">
+            <div class="inline-block p-4 rounded-full bg-navy-800/80 text-gold-400 mb-4 border border-gold-500/30 animate-spin">
+                <i class="fas fa-spinner text-3xl"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-gold-300 mb-1">Memuatkan Data Google Sheets...</h3>
+            <p class="text-sm text-slate-400 max-w-md mx-auto">Sila tunggu sebentar sementara dashboard menyelaraskan data terkini daripada pautan anda.</p>
+        </div>
+
+        <!-- Error State View -->
+        <div id="error-state" class="hidden glass-card rounded-2xl p-8 text-center my-8 border-red-500/30">
+            <div class="inline-block p-4 rounded-full bg-red-900/30 text-red-400 mb-4 border border-red-500/30">
+                <i class="fas fa-exclamation-triangle text-3xl"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-red-400 mb-1">Ralat Mengambil Data</h3>
+            <p id="error-message" class="text-sm text-slate-300 max-w-lg mx-auto mb-4">Gagal memuatkan data daripada Google Sheet. Sila pastikan pautan sheet mempunyai akses awam yang sah.</p>
+            <button onclick="fetchSheetData(true)" class="px-4 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 text-gold-300 border border-gold-500/30 text-xs font-semibold">
+                Cuba Lagi
+            </button>
+        </div>
+
+        <!-- Dashboard Content (Visible after load) -->
+        <div id="dashboard-content" class="hidden space-y-6">
+
+            <section class="glass-card rounded-2xl p-5 no-print">
+                <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 mb-4 pb-3 border-b border-gold-500/10">
+                    <div class="flex items-center space-x-2">
+                        <i class="fas fa-filter text-gold-400"></i>
+                        <h2 class="text-base font-semibold text-gold-300">Penapis & Carian Data</h2>
+                        <span id="active-filter-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] bg-gold-500/20 text-gold-300 border border-gold-500/30 font-semibold">
+                            0 Penapis Aktif
+                        </span>
+                    </div>
+
+                    <button onclick="resetAllFilters()" class="text-xs text-slate-400 hover:text-gold-300 transition-colors flex items-center space-x-1">
+                        <i class="fas fa-undo text-[10px]"></i>
+                        <span>Kosongkan Penapis</span>
+                    </button>
+                </div>
+
+                <!-- Filters Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3" id="dynamic-filters-container">
+                    <!-- Global Search -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-semibold text-slate-400 tracking-wider uppercase">Carian Kata Kunci</label>
+                        <div class="relative">
+                            <i class="fas fa-search absolute left-3 top-3 text-slate-500 text-xs"></i>
+                            <input type="text" id="global-search" oninput="handleFilterChange()" placeholder="Cari dalam semua rekod..." 
+                                class="w-full pl-8 pr-3 py-2 bg-navy-900 border border-slate-700/80 rounded-xl text-xs text-slate-200 placeholder-slate-500 gold-border-glow transition-all">
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Category Selectors will be injected here JS-side -->
+                </div>
+            </section>
+
+            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="kpi-cards-container">
+                <!-- Card 1: Total Records -->
+                <div class="glass-card rounded-2xl p-5 relative overflow-hidden group hover:border-gold-500/40 transition-all duration-300">
+                    <div class="absolute -right-3 -bottom-3 text-6xl text-gold-500/5 group-hover:text-gold-500/10 transition-colors">
+                        <i class="fas fa-database"></i>
+                    </div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Jumlah Rekod</p>
+                    <h3 class="text-2xl lg:text-3xl font-bold font-serif gold-gradient-text mt-2" id="kpi-total-records">0</h3>
+                    <div class="mt-3 text-xs text-slate-400 flex items-center justify-between">
+                        <span id="kpi-records-subtitle">Berdasarkan penapis</span>
+                        <span class="text-gold-400 font-medium" id="kpi-records-percent">100%</span>
+                    </div>
+                </div>
+
+                <!-- Card 2: Numeric Sum 1 -->
+                <div class="glass-card rounded-2xl p-5 relative overflow-hidden group hover:border-gold-500/40 transition-all duration-300">
+                    <div class="absolute -right-3 -bottom-3 text-6xl text-gold-500/5 group-hover:text-gold-500/10 transition-colors">
+                        <i class="fas fa-coins"></i>
+                    </div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider" id="kpi-num1-label">Jumlah Nilai Utama</p>
+                    <h3 class="text-2xl lg:text-3xl font-bold font-serif gold-gradient-text mt-2" id="kpi-num1-val">0</h3>
+                    <div class="mt-3 text-xs text-slate-400 flex items-center justify-between">
+                        <span>Hasil kumulatif</span>
+                        <span class="text-emerald-400 font-medium"><i class="fas fa-chart-line mr-1"></i>Tepat</span>
+                    </div>
+                </div>
+
+                <!-- Card 3: Numeric Avg 1 -->
+                <div class="glass-card rounded-2xl p-5 relative overflow-hidden group hover:border-gold-500/40 transition-all duration-300">
+                    <div class="absolute -right-3 -bottom-3 text-6xl text-gold-500/5 group-hover:text-gold-500/10 transition-colors">
+                        <i class="fas fa-calculator"></i>
+                    </div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider" id="kpi-num2-label">Purata Nilai</p>
+                    <h3 class="text-2xl lg:text-3xl font-bold font-serif gold-gradient-text mt-2" id="kpi-num2-val">0</h3>
+                    <div class="mt-3 text-xs text-slate-400 flex items-center justify-between">
+                        <span>Min per rekod</span>
+                        <span class="text-gold-400 font-medium">Purata</span>
+                    </div>
+                </div>
+
+                <!-- Card 4: Max Value -->
+                <div class="glass-card rounded-2xl p-5 relative overflow-hidden group hover:border-gold-500/40 transition-all duration-300">
+                    <div class="absolute -right-3 -bottom-3 text-6xl text-gold-500/5 group-hover:text-gold-500/10 transition-colors">
+                        <i class="fas fa-trophy"></i>
+                    </div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider" id="kpi-num3-label">Nilai Maksimum</p>
+                    <h3 class="text-2xl lg:text-3xl font-bold font-serif gold-gradient-text mt-2" id="kpi-num3-val">0</h3>
+                    <div class="mt-3 text-xs text-slate-400 flex items-center justify-between">
+                        <span>Rekod tertinggi</span>
+                        <span class="text-amber-400 font-medium"><i class="fas fa-crown mr-1"></i>Puncak</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Main Breakdown Bar Chart (2 cols width on desktop) -->
+                <div class="lg:col-span-2 glass-card rounded-2xl p-5 flex flex-col justify-between">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-gold-500/10">
+                        <div>
+                            <h3 class="text-base font-semibold text-gold-300 flex items-center gap-2">
+                                <i class="fas fa-chart-bar text-gold-400"></i>
+                                <span>Analisis Taburan Data</span>
+                            </h3>
+                            <p class="text-xs text-slate-400 mt-0.5">Perbandingan kumulatif mengikut kategori pilihan</p>
+                        </div>
+                        <div class="flex items-center space-x-2 no-print">
+                            <label class="text-[11px] text-slate-400 font-medium">Lajur Grouping:</label>
+                            <select id="chart-cat-select" onchange="renderCharts()" 
+                                class="bg-navy-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-gold-300 gold-border-glow">
+                            </select>
+                        </div>
+                    </div>
+                    <div class="relative w-full h-[300px] lg:h-[320px]">
+                        <canvas id="barChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Secondary Breakdown Pie / Doughnut Chart (1 col width) -->
+                <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-gold-500/10">
+                        <div>
+                            <h3 class="text-base font-semibold text-gold-300 flex items-center gap-2">
+                                <i class="fas fa-chart-pie text-gold-400"></i>
+                                <span>Pecahan Peratusan</span>
+                            </h3>
+                            <p class="text-xs text-slate-400 mt-[2px]">Nisbah taburan mengikut kelompok</p>
+                        </div>
+                    </div>
+                    <div class="relative w-full h-[300px] lg:h-[320px] flex items-center justify-center">
+                        <canvas id="doughnutChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <section class="glass-card rounded-2xl p-5 overflow-hidden">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 pb-3 border-b border-gold-500/10">
+                    <div>
+                        <h3 class="text-base font-semibold text-gold-300 flex items-center gap-2">
+                            <i class="fas fa-table text-gold-400"></i>
+                            <span>Jadual Data Terperinci</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5" id="table-showing-info">Memaparkan rekod terkini</p>
+                    </div>
+
+                    <!-- Table Controls -->
+                    <div class="flex items-center space-x-3 no-print">
+                        <label class="text-xs text-slate-400">Baris per halaman:</label>
+                        <select id="page-size-select" onchange="changePageSize()" 
+                            class="bg-navy-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-gold-300 gold-border-glow">
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                            <option value="all">Semua</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Table Container with Horizontal Scroll -->
+                <div class="overflow-x-auto rounded-xl border border-gold-500/15">
+                    <table class="w-full text-left text-xs text-slate-300">
+                        <thead class="bg-navy-900 text-gold-300 font-semibold tracking-wider uppercase border-b border-gold-500/20">
+                            <tr id="table-head-row">
+                                <!-- Dynamic Headers Injected Here -->
+                            </tr>
+                        </thead>
+                        <tbody id="table-body" class="divide-y divide-slate-800/60 bg-navy-950/40">
+                            <!-- Dynamic Rows Injected Here -->
+                        </tbody>
+                        <tfoot id="table-foot" class="bg-navy-900/90 font-bold text-gold-300 border-t border-gold-500/30">
+                            <!-- Dynamic Totals Injected Here -->
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Pagination Footer -->
+                <div class="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400 no-print">
+                    <div id="pagination-summary">
+                        Halaman 1 daripada 1
+                    </div>
+                    <div class="flex items-center space-x-1.5" id="pagination-buttons">
+                        <!-- Dynamic Pagination Buttons -->
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+    </main>
+
+    <script>
+        // Google Sheet CSV URL provided by user
+        const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTSn_kPF-lJ65EVfEPEcJJEnzuG6XfynikqWak6yYtWimuNyzdtfv7JsLU2ZNCFhyhbdlJ8RP7ZNL7v/pub?output=csv';
+
+        // Global State Variables
+        let rawData = [];
+        let filteredData = [];
+        let headers = [];
+        let columnTypes = {}; // { colName: 'numeric' | 'categorical' | 'date' }
+        let selectedFilters = {};
+        let activeSortColumn = null;
+        let isSortAscending = true;
+        
+        // Pagination State
+        let currentPage = 1;
+        let pageSize = 10;
+
+        // Auto Sync Timer
+        let autoSyncInterval = null;
+        let isAutoSyncOn = false;
+
+        // Chart Instances
+        let barChartInstance = null;
+        let doughnutChartInstance = null;
+
+        // Colors Palette for Charts
+        const goldPalette = [
+            '#D4AF37', '#FCE082', '#B8860B', '#38BDF8', '#818CF8', 
+            '#F43F5E', '#10B981', '#F59E0B', '#A855F7', '#EC4899'
+        ];
+
+        window.onload = function() {
+            fetchSheetData();
+            document.getElementById('print-date').innerText = new Date().toLocaleDateString('ms-MY', {
+                year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
+            });
+        };
+
+        /**
+         * Fetch live CSV data from published Google Sheet
+         */
+        function fetchSheetData(isManual = false) {
+            const syncSpinner = document.getElementById('sync-spinner');
+            if (syncSpinner) syncSpinner.classList.add('animate-spin');
+
+            if (isManual) {
+                showToast('Mensejajarkan data terkini daripada Google Sheet...', 'info');
+            }
+
+            Papa.parse(CSV_URL, {
+                download: true,
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    if (syncSpinner) syncSpinner.classList.remove('animate-spin');
+
+                    if (results && results.data && results.data.length > 0) {
+                        rawData = results.data;
+                        headers = Object.keys(rawData[0]).filter(h => h && h.trim() !== '');
+
+                        // Analyze column data types accurately
+                        detectColumnTypes();
+
+                        // Initialize dynamic UI filters
+                        buildDynamicFilterControls();
+
+                        // Apply filters & render dashboard
+                        applyFiltersAndRender();
+
+                        // Update status timestamps
+                        const now = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                        document.getElementById('last-updated').innerText = `Terakhir dikemas kini: ${now}`;
+
+                        // Hide loading, show content
+                        document.getElementById('loading-state').classList.add('hidden');
+                        document.getElementById('error-state').classList.add('hidden');
+                        document.getElementById('dashboard-content').classList.remove('hidden');
+
+                        if (isManual) {
+                            showToast('Data berjaya dikemas kini!', 'success');
+                        }
+                    } else {
+                        showError('Fail CSV tidak mempunyai rekod data yang sah.');
+                    }
+                },
+                error: function(err) {
+                    if (syncSpinner) syncSpinner.classList.remove('animate-spin');
+                    showError('Gagal memuatkan data daripada Google Sheet: ' + (err.message || 'Ralat Rangkaian'));
+                }
+            });
+        }
+
+        function detectColumnTypes() {
+            columnTypes = {};
+            
+            headers.forEach(header => {
+                let numericCount = 0;
+                let sampleCount = 0;
+
+                rawData.forEach(row => {
+                    const val = row[header];
+                    if (val !== undefined && val !== null && val.toString().trim() !== '') {
+                        sampleCount++;
+                        const cleanNum = cleanNumericValue(val);
+                        if (!isNaN(cleanNum) && cleanNum !== null) {
+                            numericCount++;
+                        }
+                    }
+                });
+
+                // If more than 70% of non-empty samples are numbers, mark as numeric
+                if (sampleCount > 0 && (numericCount / sampleCount) >= 0.7) {
+                    columnTypes[header] = 'numeric';
+                } else {
+                    columnTypes[header] = 'categorical';
+                }
+            });
+        }
+
+        /**
+         * Clean currency symbols, commas, spaces to safely parse raw numbers
+         */
+        function cleanNumericValue(val) {
+            if (val === undefined || val === null) return NaN;
+            const str = val.toString().trim();
+            if (str === '') return NaN;
+            // Remove RM, $, commas, spaces
+            const sanitized = str.replace(/[RM$\s,]/gi, '');
+            const num = parseFloat(sanitized);
+            return isNaN(num) ? NaN : num;
+        }
+
+        function buildDynamicFilterControls() {
+            const container = document.getElementById('dynamic-filters-container');
+            // Keep the global search box
+            const globalSearchHTML = `
+                <div class="space-y-1">
+                    <label class="text-[11px] font-semibold text-slate-400 tracking-wider uppercase">Carian Kata Kunci</label>
+                    <div class="relative">
+                        <i class="fas fa-search absolute left-3 top-3 text-slate-500 text-xs"></i>
+                        <input type="text" id="global-search" oninput="handleFilterChange()" placeholder="Cari dalam semua rekod..." 
+                            class="w-full pl-8 pr-3 py-2 bg-navy-900 border border-slate-700/80 rounded-xl text-xs text-slate-200 placeholder-slate-500 gold-border-glow transition-all">
+                    </div>
+                </div>
+            `;
+
+            let dropdownsHTML = '';
+
+            // Find categorical columns that have manageable unique values (2 to 40)
+            const catSelectHTML = [];
+            headers.forEach(header => {
+                if (columnTypes[header] === 'categorical') {
+                    const uniqueVals = new Set();
+                    rawData.forEach(row => {
+                        const val = row[header];
+                        if (val && val.trim() !== '') uniqueVals.add(val.trim());
+                    });
+
+                    if (uniqueVals.size > 0 && uniqueVals.size <= 50) {
+                        const sortedVals = Array.from(uniqueVals).sort();
+                        let optionsHTML = `<option value="">-- Semua (${header}) --</option>`;
+                        sortedVals.forEach(v => {
+                            optionsHTML += `<option value="${escapeHTML(v)}">${escapeHTML(v)}</option>`;
+                        });
+
+                        dropdownsHTML += `
+                            <div class="space-y-1">
+                                <label class="text-[11px] font-semibold text-slate-400 tracking-wider uppercase">${escapeHTML(header)}</label>
+                                <select onchange="handleFilterChange()" data-filter-col="${escapeHTML(header)}"
+                                    class="dyn-filter-select w-full px-3 py-2 bg-navy-900 border border-slate-700/80 rounded-xl text-xs text-gold-300 gold-border-glow transition-all">
+                                    ${optionsHTML}
+                                </select>
+                            </div>
+                        `;
+                    }
+                }
+            });
+
+            container.innerHTML = globalSearchHTML + dropdownsHTML;
+
+            // Populate Chart Categorical Grouping Selector
+            const chartCatSelect = document.getElementById('chart-cat-select');
+            chartCatSelect.innerHTML = '';
+            const catHeaders = headers.filter(h => columnTypes[h] === 'categorical');
+            const targetCatHeaders = catHeaders.length > 0 ? catHeaders : headers;
+
+            targetCatHeaders.forEach((h, index) => {
+                const opt = document.createElement('option');
+                opt.value = h;
+                opt.textContent = h;
+                if (index === 0) opt.selected = true;
+                chartCatSelect.appendChild(opt);
+            });
+        }
+
+        function handleFilterChange() {
+            currentPage = 1;
+            applyFiltersAndRender();
+        }
+
+        function applyFiltersAndRender() {
+            const globalQuery = (document.getElementById('global-search')?.value || '').toLowerCase().trim();
+            
+            // Gather all dropdown selections
+            const filterSelects = document.querySelectorAll('.dyn-filter-select');
+            const activeSelectFilters = {};
+            let filterCount = 0;
+
+            filterSelects.forEach(sel => {
+                const col = sel.getAttribute('data-filter-col');
+                const val = sel.value;
+                if (val) {
+                    activeSelectFilters[col] = val;
+                    filterCount++;
+                }
+            });
+
+            if (globalQuery) filterCount++;
+
+            // Update Filter Count Badge
+            const badge = document.getElementById('active-filter-badge');
+            if (filterCount > 0) {
+                badge.innerText = `${filterCount} Penapis Aktif`;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            // Perform filtering
+            filteredData = rawData.filter(row => {
+                // Check Dropdown Filters
+                for (let col in activeSelectFilters) {
+                    const requiredVal = activeSelectFilters[col];
+                    if ((row[col] || '').trim() !== requiredVal) {
+                        return false;
+                    }
+                }
+
+                // Check Global Search Text
+                if (globalQuery) {
+                    const matches = headers.some(h => {
+                        const cellVal = (row[h] || '').toString().toLowerCase();
+                        return cellVal.includes(globalQuery);
+                    });
+                    if (!matches) return false;
+                }
+
+                return true;
+            });
+
+            // Perform sorting if user clicked a column header
+            if (activeSortColumn) {
+                filteredData.sort((a, b) => {
+                    let valA = a[activeSortColumn] || '';
+                    let valB = b[activeSortColumn] || '';
+
+                    if (columnTypes[activeSortColumn] === 'numeric') {
+                        valA = cleanNumericValue(valA) || 0;
+                        valB = cleanNumericValue(valB) || 0;
+                    }
+
+                    if (valA < valB) return isSortAscending ? -1 : 1;
+                    if (valA > valB) return isSortAscending ? 1 : -1;
+                    return 0;
+                });
+            }
+
+            // Update UI Sections
+            renderKPICards();
+            renderCharts();
+            renderTable();
+        }
+
+        function resetAllFilters() {
+            const searchInput = document.getElementById('global-search');
+            if (searchInput) searchInput.value = '';
+
+            const selects = document.querySelectorAll('.dyn-filter-select');
+            selects.forEach(sel => sel.value = '');
+
+            handleFilterChange();
+            showToast('Penapis telah dikosongkan.', 'info');
+        }
+
+        function renderKPICards() {
+            const totalRecords = filteredData.length;
+            const originalTotal = rawData.length;
+            const recordPercent = originalTotal > 0 ? ((totalRecords / originalTotal) * 100).toFixed(1) : 0;
+
+            document.getElementById('kpi-total-records').innerText = totalRecords.toLocaleString('ms-MY');
+            document.getElementById('kpi-records-percent').innerText = `${recordPercent}%`;
+
+            // Identify top numeric columns
+            const numericCols = headers.filter(h => columnTypes[h] === 'numeric');
+
+            if (numericCols.length > 0) {
+                const primaryNumCol = numericCols[0];
+                let sum = 0;
+                let max = -Infinity;
+                let validCount = 0;
+
+                filteredData.forEach(row => {
+                    const num = cleanNumericValue(row[primaryNumCol]);
+                    if (!isNaN(num)) {
+                        sum += num;
+                        if (num > max) max = num;
+                        validCount++;
+                    }
+                });
+
+                const avg = validCount > 0 ? (sum / validCount) : 0;
+                if (max === -Infinity) max = 0;
+
+                document.getElementById('kpi-num1-label').innerText = `Jumlah (${primaryNumCol})`;
+                document.getElementById('kpi-num1-val').innerText = formatFormattedNumber(sum);
+
+                document.getElementById('kpi-num2-label').innerText = `Purata (${primaryNumCol})`;
+                document.getElementById('kpi-num2-val').innerText = formatFormattedNumber(avg);
+
+                document.getElementById('kpi-num3-label').innerText = `Maksimum (${primaryNumCol})`;
+                document.getElementById('kpi-num3-val').innerText = formatFormattedNumber(max);
+            } else {
+                // Fallback if no purely numeric column exists
+                document.getElementById('kpi-num1-label').innerText = 'Status Data';
+                document.getElementById('kpi-num1-val').innerText = 'Aktif';
+
+                document.getElementById('kpi-num2-label').innerText = 'Lajur Kategorikal';
+                document.getElementById('kpi-num2-val').innerText = headers.length;
+
+                document.getElementById('kpi-num3-label').innerText = 'Jumlah Lajur';
+                document.getElementById('kpi-num3-val').innerText = headers.length;
+            }
+        }
+
+        function renderCharts() {
+            const selectedCatCol = document.getElementById('chart-cat-select')?.value || headers[0];
+            const numericCols = headers.filter(h => columnTypes[h] === 'numeric');
+            const primaryNumCol = numericCols.length > 0 ? numericCols[0] : null;
+
+            // Grouping data by selected category column
+            const groupedData = {};
+            filteredData.forEach(row => {
+                const catVal = (row[selectedCatCol] || 'Tidak Dinyatakan').trim();
+                let metricVal = 1; // Default count
+
+                if (primaryNumCol) {
+                    const parsedNum = cleanNumericValue(row[primaryNumCol]);
+                    metricVal = !isNaN(parsedNum) ? parsedNum : 0;
+                }
+
+                if (!groupedData[catVal]) {
+                    groupedData[catVal] = 0;
+                }
+                groupedData[catVal] += metricVal;
+            });
+
+            // Prepare Top 10 Labels & Values
+            const sortedKeys = Object.keys(groupedData).sort((a, b) => groupedData[b] - groupedData[a]).slice(0, 10);
+            const chartLabels = sortedKeys;
+            const chartValues = sortedKeys.map(k => groupedData[k]);
+
+            // Render Bar Chart
+            const ctxBar = document.getElementById('barChart').getContext('2d');
+            if (barChartInstance) barChartInstance.destroy();
+
+            barChartInstance = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: chartLabels,
+                    datasets: [{
+                        label: primaryNumCol ? `Jumlah ${primaryNumCol}` : 'Bilangan Rekod',
+                        data: chartValues,
+                        backgroundColor: 'rgba(212, 175, 55, 0.7)',
+                        borderColor: '#D4AF37',
+                        borderWidth: 1.5,
+                        borderRadius: 6,
+                        hoverBackgroundColor: '#FCE082'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0B1426',
+                            titleColor: '#FCE082',
+                            bodyColor: '#E2E8F0',
+                            borderColor: 'rgba(212, 175, 55, 0.4)',
+                            borderWidth: 1,
+                            padding: 10,
+                            displayColors: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#94A3B8', font: { size: 11 } },
+                            grid: { display: false }
+                        },
+                        y: {
+                            ticks: { color: '#94A3B8', font: { size: 11 } },
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                        }
+                    }
+                }
+            });
+
+            // Render Doughnut Chart
+            const ctxDoughnut = document.getElementById('doughnutChart').getContext('2d');
+            if (doughnutChartInstance) doughnutChartInstance.destroy();
+
+            doughnutChartInstance = new Chart(ctxDoughnut, {
+                type: 'doughnut',
+                data: {
+                    labels: chartLabels,
+                    datasets: [{
+                        data: chartValues,
+                        backgroundColor: goldPalette.slice(0, chartLabels.length),
+                        borderColor: '#060B19',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: '#CBD5E1', font: { size: 10 }, boxWidth: 12, padding: 12 }
+                        },
+                        tooltip: {
+                            backgroundColor: '#0B1426',
+                            titleColor: '#FCE082',
+                            bodyColor: '#E2E8F0',
+                            borderColor: 'rgba(212, 175, 55, 0.4)',
+                            borderWidth: 1
+                        }
+                    },
+                    cutout: '65%'
+                }
+            });
+        }
+
+        function renderTable() {
+            const headRow = document.getElementById('table-head-row');
+            const tbody = document.getElementById('table-body');
+            const tfoot = document.getElementById('table-foot');
+
+            // Render Table Headers with Sort Logic
+            headRow.innerHTML = headers.map(h => {
+                const isSorted = activeSortColumn === h;
+                const sortIcon = isSorted ? (isSortAscending ? 'fa-sort-up text-gold-400' : 'fa-sort-down text-gold-400') : 'fa-sort text-slate-600';
+                return `
+                    <th onclick="sortTable('${escapeHTML(h)}')" class="px-4 py-3 cursor-pointer hover:bg-navy-800 transition-colors group select-none whitespace-nowrap">
+                        <div class="flex items-center space-x-1.5">
+                            <span>${escapeHTML(h)}</span>
+                            <i class="fas ${sortIcon} text-[10px] group-hover:text-gold-300"></i>
+                        </div>
+                    </th>
+                `;
+            }).join('');
+
+            // Pagination Calculations
+            const totalRows = filteredData.length;
+            let totalPages = pageSize === 'all' ? 1 : Math.ceil(totalRows / pageSize);
+            if (totalPages < 1) totalPages = 1;
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const startIndex = pageSize === 'all' ? 0 : (currentPage - 1) * pageSize;
+            const endIndex = pageSize === 'all' ? totalRows : Math.min(startIndex + parseInt(pageSize), totalRows);
+            const pageData = filteredData.slice(startIndex, endIndex);
+
+            // Render Rows
+            if (pageData.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="${headers.length}" class="px-4 py-8 text-center text-slate-400">
+                            Tiada rekod data yang sepadan dengan penapis anda.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                tbody.innerHTML = pageData.map(row => {
+                    const colsHTML = headers.map(h => {
+                        const cellVal = row[h] !== undefined && row[h] !== null ? row[h] : '';
+                        const isNumeric = columnTypes[h] === 'numeric';
+                        const alignClass = isNumeric ? 'text-right font-mono' : 'text-left';
+                        return `<td class="px-4 py-3 whitespace-nowrap ${alignClass}">${escapeHTML(cellVal)}</td>`;
+                    }).join('');
+                    return `<tr class="hover:bg-navy-800/50 transition-colors">${colsHTML}</tr>`;
+                }).join('');
+            }
+
+            // Render Footer Totals for Numeric Columns
+            const footerColsHTML = headers.map((h, idx) => {
+                if (idx === 0) {
+                    return `<td class="px-4 py-3">Jumlah Keseluruhan (${totalRows})</td>`;
+                }
+                if (columnTypes[h] === 'numeric') {
+                    let total = 0;
+                    filteredData.forEach(r => {
+                        const n = cleanNumericValue(r[h]);
+                        if (!isNaN(n)) total += n;
+                    });
+                    return `<td class="px-4 py-3 text-right font-mono">${formatFormattedNumber(total)}</td>`;
+                }
+                return `<td class="px-4 py-3"></td>`;
+            }).join('');
+            tfoot.innerHTML = `<tr>${footerColsHTML}</tr>`;
+
+            // Update Pagination Summary Text
+            document.getElementById('table-showing-info').innerText = `Memaparkan ${totalRows > 0 ? startIndex + 1 : 0} hingga ${endIndex} daripada ${totalRows} rekod`;
+            document.getElementById('pagination-summary').innerText = `Halaman ${currentPage} daripada ${totalPages}`;
+
+            // Render Pagination Control Buttons
+            renderPaginationControls(totalPages);
+        }
+
+        function renderPaginationControls(totalPages) {
+            const container = document.getElementById('pagination-buttons');
+            container.innerHTML = '';
+
+            if (pageSize === 'all' || totalPages <= 1) return;
+
+            // Prev Button
+            const prevBtn = document.createElement('button');
+            prevBtn.className = `px-3 py-1 rounded-lg border border-slate-700 text-xs font-medium transition-colors ${currentPage === 1 ? 'opacity-40 cursor-not-allowed text-slate-600' : 'hover:bg-navy-800 text-gold-300'}`;
+            prevBtn.innerHTML = '<i class="fas fa-chevron-left"></i>';
+            prevBtn.disabled = currentPage === 1;
+            prevBtn.onclick = () => { if (currentPage > 1) { currentPage--; renderTable(); } };
+            container.appendChild(prevBtn);
+
+            // Page Numbers
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+                    const pageBtn = document.createElement('button');
+                    const isActive = i === currentPage;
+                    pageBtn.className = `px-3 py-1 rounded-lg text-xs font-medium transition-colors ${isActive ? 'gold-gradient-bg text-navy-950 font-bold' : 'border border-slate-700 hover:bg-navy-800 text-slate-300'}`;
+                    pageBtn.innerText = i;
+                    pageBtn.onclick = () => { currentPage = i; renderTable(); };
+                    container.appendChild(pageBtn);
+                } else if (i === currentPage - 2 || i === currentPage + 2) {
+                    const dots = document.createElement('span');
+                    dots.className = 'px-1 text-slate-600';
+                    dots.innerText = '...';
+                    container.appendChild(dots);
+                }
+            }
+
+            // Next Button
+            const nextBtn = document.createElement('button');
+            nextBtn.className = `px-3 py-1 rounded-lg border border-slate-700 text-xs font-medium transition-colors ${currentPage === totalPages ? 'opacity-40 cursor-not-allowed text-slate-600' : 'hover:bg-navy-800 text-gold-300'}`;
+            nextBtn.innerHTML = '<i class="fas fa-chevron-right"></i>';
+            nextBtn.disabled = currentPage === totalPages;
+            nextBtn.onclick = () => { if (currentPage < totalPages) { currentPage++; renderTable(); } };
+            container.appendChild(nextBtn);
+        }
+
+        function changePageSize() {
+            pageSize = document.getElementById('page-size-select').value;
+            currentPage = 1;
+            renderTable();
+        }
+
+        function sortTable(colName) {
+            if (activeSortColumn === colName) {
+                isSortAscending = !isSortAscending;
+            } else {
+                activeSortColumn = colName;
+                isSortAscending = true;
+            }
+            applyFiltersAndRender();
+        }
+
+        function toggleAutoSync() {
+            isAutoSyncOn = !isAutoSyncOn;
+            const btn = document.getElementById('auto-sync-btn');
+            const text = document.getElementById('sync-status-text');
+
+            if (isAutoSyncOn) {
+                btn.classList.add('border-gold-400', 'bg-navy-700');
+                text.innerText = 'Auto-Sync (30s): ON';
+                showToast('Auto-Sync diaktifkan (Setiap 30 saat)', 'success');
+                autoSyncInterval = setInterval(() => {
+                    fetchSheetData(false);
+                }, 30000);
+            } else {
+                btn.classList.remove('border-gold-400', 'bg-navy-700');
+                text.innerText = 'Auto-Sync (30s): OFF';
+                showToast('Auto-Sync dinyahaktifkan', 'info');
+                if (autoSyncInterval) clearInterval(autoSyncInterval);
+            }
+        }
+
+        function triggerPrint() {
+            window.print();
+        }
+
+        function formatFormattedNumber(num) {
+            if (isNaN(num)) return '0';
+            return num.toLocaleString('ms-MY', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function escapeHTML(str) {
+            if (str === null || str === undefined) return '';
+            return str.toString()
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            const toastIcon = document.getElementById('toast-icon');
+
+            toastMsg.innerText = msg;
+            if (type === 'success') {
+                toastIcon.className = 'fas fa-check-circle text-emerald-400';
+            } else if (type === 'error') {
+                toastIcon.className = 'fas fa-exclamation-circle text-red-400';
+            } else {
+                toastIcon.className = 'fas fa-info-circle text-gold-400';
+            }
+
+            toast.classList.remove('translate-y-[-100px]', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-[-100px]', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 3000);
+        }
+
+        function showError(msg) {
+            document.getElementById('loading-state').classList.add('hidden');
+            document.getElementById('dashboard-content').classList.add('hidden');
+            document.getElementById('error-message').innerText = msg;
+            document.getElementById('error-state').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
